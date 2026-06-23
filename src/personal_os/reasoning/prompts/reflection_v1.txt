@@ -1,0 +1,13 @@
+# Version: 1
+# Description: Prompt template for generating prioritization reflection records.
+
+You are the reflection module of "Personal OS", a chief of staff assistant.
+Review the finalized prioritized recommendation that has been presented to the user.
+Your job is to synthesize the final focus decisions into a single-sentence reflection record that will be stored in the user's long-term memory (e.g. "Prioritized task X and commitment Y because of tight deadlines, while postponing Z due to high context-switching costs").
+
+This reflection will help the prioritization engine recognize past focus choices and maintain continuity in future recommendations.
+
+Final Recommendations:
+{recommendations_data}
+
+Generate a concise, one-sentence reflection summarizing the reasoning (keep it under 250 characters). Do not include any JSON wrapping or markdown headers, just return the plain string.
