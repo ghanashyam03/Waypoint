@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Preferences - Personal OS{% endblock %}
+
+{% block content %}
+<header style="margin-bottom: 2.5rem;">
+    <h1 style="font-size: 2.5rem; font-weight: 700;">⚙️ System Preferences</h1>
+    <p class="page-subtitle">Configure application settings, theme configurations, and LLM preferences.</p>
+</header>
+
+<div class="grid-3" style="grid-template-columns: 1fr 2fr; gap: 2.5rem;">
+    <!-- Column 1: Add/Update Preference Form -->
+    <div>
+        <div class="card" style="position: sticky; top: 2rem;">
+            <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>⚙️</span> Save Setting
+            </h3>
+            
+            <form id="form-pref" hx-post="/api/views/preferences/save" hx-swap="none" hx-on::after-request="if(event.detail.successful) { this.reset(); showToast('Setting saved successfully', 'success'); }">
+                <div class="form-group">
+                    <label class="form-label" for="pref-key">Setting Key</label>
+                    <input type="text" id="pref-key" name="key" class="form-control" placeholder="e.g. system_theme" required minlength="1" maxlength="255">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="pref-val">Value (JSON or String)</label>
+                    <input type="text" id="pref-val" name="value" class="form-control" placeholder='e.g. "dark" or {"temp": 72}' required>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Ensure valid JSON strings are wrapped in double quotes.</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="pref-cat">Category (Optional)</label>
+                    <input type="text" id="pref-cat" name="category" class="form-control" placeholder="e.g. ui, calendar, model">
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Save Preference</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Column 2: Current Preferences List -->
+    <div>
+        <div class="card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+            <h3 style="display: flex; align-items: center; gap: 0.5rem;">
+                <span>📋</span> Saved Preferences
+            </h3>
+        </div>
+
+        <div id="prefs-list-container" 
+             hx-get="/api/views/preferences-list" 
+             hx-trigger="load, refreshPrefs from:body" 
+             hx-swap="innerHTML">
+            <!-- Loader placeholder -->
+            <div style="text-align: center; padding: 3rem;">
+                <div class="brand-dot" style="margin: 0 auto; width: 15px; height: 15px; animation: pulse 1s infinite alternate;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

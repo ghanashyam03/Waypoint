@@ -24,13 +24,13 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = Field(default="openrouter")  # openrouter | ollama | local
 
     # Embedding Provider Configuration
-    EMBEDDING_PROVIDER: str = Field(default="openrouter")  # openrouter | local
+    EMBEDDING_PROVIDER: str = Field(default="local")  # openrouter | local
     OPENROUTER_EMBEDDING_MODEL: str = Field(default="openai/text-embedding-3-small")
     LOCAL_EMBEDDING_MODEL: str = Field(default="all-MiniLM-L6-v2")
 
     # OpenRouter
     OPENROUTER_API_KEY: str | None = Field(default=None)
-    OPENROUTER_MODEL: str = Field(default="google/gemini-2.5-flash")
+    OPENROUTER_MODEL: str = Field(default="openai/gpt-oss-20b:free")
 
     # Ollama
     OLLAMA_HOST: str = Field(default="http://localhost:11434")
@@ -38,6 +38,10 @@ class Settings(BaseSettings):
 
     # Local Model
     LOCAL_MODEL_PATH: str | None = Field(default=None)
+
+    # LLM Timeout Configurations (Item 4a)
+    LLM_CONNECT_TIMEOUT: float = Field(default=10.0)
+    LLM_READ_TIMEOUT: float = Field(default=30.0)
 
     # Google Calendar
     GOOGLE_CALENDAR_CREDENTIALS_PATH: str = Field(default="secrets/credentials.json")
@@ -62,7 +66,7 @@ class Settings(BaseSettings):
     )
 
     # Vector / Memory Configuration
-    VECTOR_DIMENSION: int = Field(default=1536)
+    VECTOR_DIMENSION: int = Field(default=384)
 
     # Prioritization weights (sum to 1.0)
     PRIORITY_WEIGHT_URGENCY: float = Field(default=0.35)

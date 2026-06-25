@@ -118,19 +118,20 @@ async def test_get_db_session_generator() -> None:
     """Verifies that get_db() yields a database session and closes it afterwards."""
     from unittest.mock import AsyncMock, MagicMock, patch
 
-    from personal_os.db.base import get_db
+    from personal_os.api.deps import get_db
 
     mock_session = AsyncMock()
     mock_session.__aenter__.return_value = mock_session
     mock_session_local = MagicMock(return_value=mock_session)
 
-    with patch("personal_os.db.base.AsyncSessionLocal", mock_session_local):
+    with patch("personal_os.db.base.get_sessionmaker", MagicMock(return_value=mock_session_local)):
         async for session in get_db():
             assert session == mock_session
 
     # In SQLAlchemy async sessionmaker context, close is typically called via __aexit__ or session.close
     # We yield the session and close it. Since __aexit__ is called on the context block, it handles closing.
     mock_session.__aexit__.assert_called_once()
+
 
 
 @pytest.mark.asyncio

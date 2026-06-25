@@ -53,6 +53,31 @@ async def test_openrouter_provider_http_error() -> None:
 
 
 @pytest.mark.asyncio
+async def test_openrouter_provider_falls_back_on_rate_limit() -> None:
+    """Verifies that OpenRouterProvider retries the next model after a 429."""
+    provider = OpenRouterProvider(
+        api_key="test-api-key",
+        model="primary/free",
+        fallback_models=["fallback/free"],
+        max_retries=1,
+    )
+
+    rate_limited = httpx.Response(status_code=429, content="rate limited")
+    ok = httpx.Response(
+        status_code=200,
+        json={"choices": [{"message": {"content": "fallback response"}}]},
+    )
+
+    with patch("httpx.AsyncClient.post", side_effect=[rate_limited, ok]) as post:
+        response = await provider.complete("Test prompt")
+
+    assert response.text == "fallback response"
+    assert response.model_name == "fallback/free"
+    assert post.call_args_list[0].kwargs["json"]["model"] == "primary/free"
+    assert post.call_args_list[1].kwargs["json"]["model"] == "fallback/free"
+
+
+@pytest.mark.asyncio
 async def test_ollama_provider_success() -> None:
     """Verifies that OllamaProvider chat completions parse successfully on HTTP 200."""
     provider = OllamaProvider(

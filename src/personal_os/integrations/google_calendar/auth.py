@@ -2,7 +2,6 @@ import os
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
 from personal_os.config import get_settings
 from personal_os.core.exceptions import IntegrationError
 from personal_os.core.logging import get_logger
@@ -17,11 +16,10 @@ def get_calendar_credentials() -> Credentials:
     """Retrieves or refreshes the OAuth2 credentials for Google Calendar access.
 
     Raises:
-        IntegrationError: If credentials.json is missing or the OAuth flow fails.
+        IntegrationError: If credentials are missing, expired, or the refresh fails.
     """
     settings = get_settings()
     token_path = settings.GOOGLE_CALENDAR_TOKEN_PATH
-    credentials_path = settings.GOOGLE_CALENDAR_CREDENTIALS_PATH
 
     creds = None
 
@@ -32,13 +30,13 @@ def get_calendar_credentials() -> Credentials:
             logger.debug("Successfully loaded Google Calendar token from file cache.")
         except Exception as e:
             logger.warning(
-                "Stored Google Calendar token is corrupt or invalid. Initiating fresh flow.",
+                "Stored Google Calendar token is corrupt or invalid.",
                 error=str(e),
             )
 
-    # Refresh or request new credentials if they are missing or invalid
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
+    # Refresh credentials if expired and refresh token is present
+    if creds and not creds.valid:
+        if creds.expired and creds.refresh_token:
             try:
                 logger.info("Google Calendar token expired. Attempting refresh...")
                 creds.refresh(Request())
@@ -50,44 +48,15 @@ def get_calendar_credentials() -> Credentials:
 
                 logger.info("Google Calendar token refreshed successfully.")
             except Exception as e:
-                logger.warning(
-                    "Failed to refresh Google Calendar token, falling back to full authorization.",
-                    error=str(e),
-                )
+                logger.warning("Failed to refresh Google Calendar token.", error=str(e))
                 creds = None
+        else:
+            creds = None
 
-        if not creds:
-            if not os.path.exists(credentials_path):
-                raise IntegrationError(
-                    f"Google OAuth client secrets file not found at '{credentials_path}'. "
-                    "Please download credentials.json from Google Cloud Console."
-                )
-
-            try:
-                logger.info("Starting Google OAuth client authorization server flow...")
-                os.makedirs(os.path.dirname(token_path), exist_ok=True)
-
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    credentials_path, SCOPES
-                )
-                # port=0 opens a random available port on localhost
-                creds = flow.run_local_server(
-                    port=0, prompt="consent", open_browser=True
-                )
-
-                # Save new credentials to the token file path
-                with open(token_path, "w") as token_file:
-                    token_file.write(creds.to_json())
-
-                logger.info("Google Calendar token obtained and saved successfully.")
-            except Exception as e:
-                raise IntegrationError(
-                    f"Failed to obtain Google Calendar credentials: {str(e)}"
-                )
+    # No credentials found or they are invalid/expired and could not be refreshed
+    if not creds:
+        raise IntegrationError(
+            "No valid Google Calendar credentials found. Please connect your Google Calendar in the dashboard."
+        )
 
     return creds  # type: ignore[no-any-return]
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Encrypt token.json at rest in production environments.
-"""

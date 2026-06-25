@@ -130,3 +130,25 @@ def test_neglect_boost_growth() -> None:
     assert prioritized[0].item_id == "task-4"
     assert prioritized[1].item_id == "task-3"
     assert prioritized[0].final_score > prioritized[1].final_score
+
+
+def test_critical_priority_mapping() -> None:
+    """Verifies that calculate_importance_score maps priorities correctly, including critical."""
+    from personal_os.reasoning.decision_engine import calculate_importance_score
+
+    score, reason = calculate_importance_score("critical")
+    assert score == 1.2
+    assert "critical" in reason.lower()
+
+    score, reason = calculate_importance_score("high")
+    assert score == 1.0
+
+    score, reason = calculate_importance_score("medium")
+    assert score == 0.5
+
+    score, reason = calculate_importance_score("low")
+    assert score == 0.2
+
+    score, reason = calculate_importance_score("unknown-value")
+    assert score == 0.5
+

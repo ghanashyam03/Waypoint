@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Personal OS{% endblock %}</title>
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <link rel="stylesheet" href="/static/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body hx-headers='{"X-Requested-With": "XMLHttpRequest"}'>
+
+    <div class="app-container">
+        {% if user_authenticated %}
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-dot"></div>
+                <span>Personal OS</span>
+            </div>
+            
+            <nav class="nav-menu">
+                <li>
+                    <a href="/" class="nav-link {% if active_page == 'focus' %}active{% endif %}">
+                        <span class="nav-icon">🎯</span>
+                        <span>Today's Focus</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/week" class="nav-link {% if active_page == 'week' %}active{% endif %}">
+                        <span class="nav-icon">📅</span>
+                        <span>This Week</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/neglected" class="nav-link {% if active_page == 'neglected' %}active{% endif %}">
+                        <span class="nav-icon">⚠️</span>
+                        <span>At-Risk & Neglected</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/manage" class="nav-link {% if active_page == 'manage' %}active{% endif %}">
+                        <span class="nav-icon">⚡</span>
+                        <span>Manage Items</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/preferences" class="nav-link {% if active_page == 'preferences' %}active{% endif %}">
+                        <span class="nav-icon">⚙️</span>
+                        <span>Preferences</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/calendar" class="nav-link {% if active_page == 'calendar' %}active{% endif %}">
+                        <span class="nav-icon">🗓️</span>
+                        <span>Google Calendar</span>
+                    </a>
+                </li>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-badge">
+                    <span>👤</span>
+                    <span>{{ user_id }}</span>
+                </div>
+                <form action="/auth/logout" method="POST" style="width: 100%;">
+                    <button type="submit" class="logout-btn">
+                        <span>🚪</span>
+                        <span>Logout</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+        {% endif %}
+
+        <!-- Main Content View -->
+        <main class="main-content" style="{% if not user_authenticated %}margin-left: 0; padding: 2rem 1rem;{% endif %}">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Central Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script>
+        // Centralized HTMX Error Handler
+        document.body.addEventListener('htmx:responseError', function(evt) {
+            const xhr = evt.detail.xhr;
+            let message = "An unexpected error occurred.";
+            try {
+                const data = JSON.parse(xhr.responseText);
+                if (data.message) {
+                    message = data.message;
+                } else if (data.detail && typeof data.detail === 'string') {
+                    message = data.detail;
+                } else if (data.details && Array.isArray(data.details)) {
+                    // Pydantic validation errors
+                    const fields = data.details.map(d => `${d.loc[d.loc.length - 1]}: ${d.msg}`).join(', ');
+                    message = `Validation failed: ${fields}`;
+                }
+            } catch(e) {
+                if (xhr.statusText) {
+                    message = xhr.statusText;
+                }
+            }
+            showToast(message, "error");
+        });
+
+        document.body.addEventListener('htmx:sendError', function(evt) {
+            showToast("Can't reach the server. Please check your network connection.", "error");
+        });
+
+        // Global Toast Display Helper
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.innerHTML = `
+                <span class="toast-icon">${type === 'error' ? '⚠️' : '✅'}</span>
+                <span class="toast-message">${message}</span>
+            `;
+            container.appendChild(toast);
+            
+            // Auto dismiss after 4 seconds
+            setTimeout(() => {
+                toast.style.transition = 'opacity 0.3s ease';
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Expose helper globally
+        window.showToast = showToast;
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

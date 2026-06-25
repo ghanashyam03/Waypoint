@@ -2,9 +2,9 @@
 
 import datetime
 import uuid
+from typing import Any
 
 from pydantic import BaseModel, Field
-
 
 # ---------------------------------------------------------------------------
 # Task schemas
@@ -122,3 +122,30 @@ class CommitmentRead(BaseModel):
     updated_at: datetime.datetime
 
     model_config = {"from_attributes": True}
+
+
+# ---------------------------------------------------------------------------
+# Preference schemas
+# ---------------------------------------------------------------------------
+
+
+class PreferenceCreate(BaseModel):
+    key: str = Field(..., min_length=1, max_length=255)
+    value: Any
+    category: str | None = Field(default=None, max_length=100)
+
+
+class PreferenceUpdate(BaseModel):
+    value: Any = None
+    category: str | None = Field(default=None, max_length=100)
+
+
+class PreferenceRead(BaseModel):
+    key: str
+    value: Any
+    category: str | None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+
+    model_config = {"from_attributes": True}
+

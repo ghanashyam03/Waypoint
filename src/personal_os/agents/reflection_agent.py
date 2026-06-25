@@ -1,10 +1,10 @@
+import asyncio
 from typing import Any
 
 from personal_os.agents.base import BaseAgent
 from personal_os.config import Settings, get_settings
 from personal_os.db.models.memory_record import MemoryType
 from personal_os.llm.base import LLMProvider, Message
-from personal_os.llm.factory import get_provider
 from personal_os.memory.context_builder import ContextSnapshot
 from personal_os.memory.long_term_store import LongTermStore
 from personal_os.reasoning.models import PriorityItem
@@ -19,7 +19,7 @@ class ReflectionAgent(BaseAgent):
         self, llm_provider: LLMProvider | None = None, settings: Settings | None = None
     ) -> None:
         self.settings = settings or get_settings()
-        self.llm_provider = llm_provider or get_provider(self.settings)
+        self.llm_provider = llm_provider
 
     async def run(
         self,
@@ -46,8 +46,10 @@ class ReflectionAgent(BaseAgent):
         # 3. Generate reflection via LLM
         reflection_text = ""
         try:
+            if self.llm_provider is None:
+                raise RuntimeError("LLM provider unavailable.")
             msg = Message(role="user", content=prompt)
-            response = await self.llm_provider.chat([msg])
+            response = await asyncio.wait_for(self.llm_provider.chat([msg]), timeout=8.0)
             reflection_text = response.text.strip()
         except Exception:
             # Fallback reflection summary if LLM call fails

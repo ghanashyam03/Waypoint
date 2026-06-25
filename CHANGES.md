@@ -2,6 +2,30 @@
 
 ## Prompt 4 — Web API & Dashboard (current)
 
+## Local MVP Setup Completion
+
+### Added
+
+- `scripts/setup_local.ps1` and `scripts/setup_local.sh` as one-command local setup entry points.
+- `scripts/setup_local.py` for `.env` generation, Google credential discovery, Docker Compose provisioning, migrations, app startup, and final verification.
+- `scripts/validate_env.py` to fail fast on missing placeholders and embedding dimension mismatches.
+- `scripts/verify_llm_connection.py` to smoke-test OpenRouter chat and local embeddings.
+- `GETTING_STARTED.md` with the linear clone-to-dashboard flow.
+- `ROADMAP.md` as the canonical home for prompt-era future work.
+- OpenRouter free-model fallback handling on 429/model-unavailable responses.
+
+### Changed
+
+- Local defaults now use OpenRouter free chat models and local `sentence-transformers` embeddings.
+- `VECTOR_DIMENSION` defaults to `384` for `all-MiniLM-L6-v2`.
+- Docker Compose mounts `./secrets` into the app container so Google credentials and tokens are available at runtime.
+
+### Fixed
+
+- Added the missing `sentence-transformers` dependency required by `LocalEmbeddingProvider`.
+
+---
+
 ### Added
 
 **FastAPI REST API** (`src/personal_os/api/`)

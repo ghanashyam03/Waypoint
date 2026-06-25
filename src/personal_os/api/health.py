@@ -1,8 +1,8 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from personal_os.api.deps import get_db
 from personal_os.core.logging import get_logger
-from personal_os.db.base import get_db
 from personal_os.memory.short_term_store import ShortTermStore
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

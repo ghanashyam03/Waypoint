@@ -156,8 +156,3 @@ def detect_free_blocks(
         current_date += datetime.timedelta(days=1)
 
     return free_blocks
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Allow users to define custom work hours preferences per weekday.
-"""

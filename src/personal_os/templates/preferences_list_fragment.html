@@ -1,0 +1,44 @@
+<div id="prefs-list-container">
+    {% if prefs %}
+        {% for pref in prefs %}
+        <div class="card" style="margin-bottom: 1rem; padding: 1.5rem; border-left: 4px solid var(--accent-primary);">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+                <div style="flex-grow: 1;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+                        <h4 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 0; color: var(--text-primary);">
+                            {{ pref.key }}
+                        </h4>
+                        {% if pref.category %}
+                        <span class="factor-badge" style="margin: 0; background: rgba(99,102,241,0.05); color: var(--accent-primary);">
+                            {{ pref.category }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    <div style="background: rgba(0,0,0,0.2); padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-family: monospace; font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem; word-break: break-all;">
+                        {{ pref.value | tojson }}
+                    </div>
+
+                    <span style="font-size: 0.8rem; color: var(--text-muted);">
+                        Updated: {{ pref.updated_at.strftime('%Y-%m-%d %I:%M %p') }}
+                    </span>
+                </div>
+
+                <!-- Delete Preference -->
+                <div>
+                    <button class="btn btn-danger btn-sm" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;"
+                            hx-delete="/api/views/preferences/delete?key={{ pref.key }}"
+                            hx-confirm="Are you sure you want to delete this preference?"
+                            hx-swap="none">
+                        🗑️ Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card" style="text-align: center; padding: 4rem 2rem;">
+            <p style="color: var(--text-secondary);">No system preferences stored yet.</p>
+        </div>
+    {% endif %}
+</div>

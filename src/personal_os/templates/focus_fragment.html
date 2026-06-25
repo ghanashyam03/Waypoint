@@ -1,0 +1,92 @@
+<div id="focus-container">
+    <div class="grid-2">
+        <!-- Prioritized Tasks & Explainers -->
+        <div>
+            <h2 style="font-size: 1.5rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
+                <span>🎯</span> Top Focus Areas
+            </h2>
+            
+            {% if rec.prioritized_items %}
+                {% for item in rec.prioritized_items %}
+                <div class="focus-item">
+                    <div class="focus-header" onclick="toggleWhy(this.querySelector('.why-toggle'))">
+                        <div class="focus-title">
+                            <span class="focus-number">#{{ loop.index }}</span>
+                            <span>{{ item.title }}</span>
+                        </div>
+                        <button class="why-toggle">
+                            <span>Why?</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Expandable explainer section -->
+                    <div class="why-content" style="display: none;">
+                        <p style="margin-bottom: 0.75rem; font-weight: 500; color: var(--text-primary);">
+                            {{ item.rationale }}
+                        </p>
+                        <div style="display: flex; flex-wrap: wrap;">
+                            {% for factor in item.reasoning_factors %}
+                            <span class="factor-badge" title="{{ factor.description }}">
+                                {{ factor.name }} <span class="factor-value">{{ "%.0f"|format(factor.value * 100) }}%</span>
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="card" style="text-align: center; padding: 3rem 1.5rem;">
+                    <p style="color: var(--text-secondary);">No focus items recommended for today. Try adding some tasks or goals!</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Risks & Schedule -->
+        <div>
+            <!-- Risks Section -->
+            <div class="card risk-card" style="margin-bottom: 2rem;">
+                <h3 style="color: var(--status-danger); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <span>⚠️</span> Attention Required
+                </h3>
+                {% if rec.risk_items %}
+                    {% for risk in rec.risk_items %}
+                    <div class="risk-item">
+                        <div>
+                            <span class="risk-badge">{{ risk.severity }}</span>
+                        </div>
+                        <div>
+                            <p style="font-weight: 600; color: var(--text-primary);">{{ risk.title }}</p>
+                            <p style="font-size: 0.9rem; color: var(--text-secondary);">{{ risk.reason }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: var(--text-secondary); font-size: 0.95rem;">No critical risks or neglected deadlines detected.</p>
+                {% endif %}
+            </div>
+
+            <!-- Suggested Schedule -->
+            <div class="card">
+                <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <span>📅</span> Today's Suggested Timeline
+                </h3>
+                {% if rec.schedule %}
+                    {% for block in rec.schedule %}
+                    <div class="schedule-block">
+                        <div class="schedule-time">
+                            {{ block.start_time.strftime('%I:%M %p') }} - {{ block.end_time.strftime('%I:%M %p') }}
+                        </div>
+                        <div class="schedule-details">
+                            <h4 style="font-size: 1rem; font-weight: 600;">{{ block.title }}</h4>
+                            <p style="font-size: 0.85rem; color: var(--text-secondary);">Duration: {{ block.duration_minutes }} min</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: var(--text-secondary); font-size: 0.95rem;">No scheduled blocks suggested. Clear list today!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

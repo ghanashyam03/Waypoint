@@ -4,13 +4,12 @@ import uuid
 from typing import Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from personal_os.api.deps import get_current_user, get_db
 from personal_os.api.schemas import CommitmentCreate, CommitmentRead, CommitmentUpdate
 from personal_os.core.logging import get_logger
 from personal_os.db.models.commitment import Commitment
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/commitments", tags=["Commitments"])
@@ -47,12 +46,16 @@ async def create_commitment(
     _user_id: str = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Commitment:
-    commitment = Commitment(**body.model_dump())
-    db.add(commitment)
-    await db.commit()
-    await db.refresh(commitment)
-    logger.info("Commitment created.", commitment_id=str(commitment.id), title=commitment.title)
-    return commitment
+    try:
+        commitment = Commitment(**body.model_dump())
+        db.add(commitment)
+        await db.commit()
+        await db.refresh(commitment)
+        logger.info("Commitment created.", commitment_id=str(commitment.id), title=commitment.title)
+        return commitment
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.get(
@@ -94,14 +97,18 @@ async def update_commitment(
             status_code=status.HTTP_404_NOT_FOUND, detail="Commitment not found."
         )
 
-    update_data = body.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(commitment, field, value)
+    try:
+        update_data = body.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(commitment, field, value)
 
-    await db.commit()
-    await db.refresh(commitment)
-    logger.info("Commitment updated.", commitment_id=str(commitment.id))
-    return commitment
+        await db.commit()
+        await db.refresh(commitment)
+        logger.info("Commitment updated.", commitment_id=str(commitment.id))
+        return commitment
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.delete(
@@ -122,6 +129,10 @@ async def delete_commitment(
             status_code=status.HTTP_404_NOT_FOUND, detail="Commitment not found."
         )
 
-    commitment.status = "cancelled"
-    await db.commit()
-    logger.info("Commitment cancelled.", commitment_id=str(commitment.id))
+    try:
+        commitment.status = "cancelled"
+        await db.commit()
+        logger.info("Commitment cancelled.", commitment_id=str(commitment.id))
+    except Exception:
+        await db.rollback()
+        raise

@@ -32,6 +32,7 @@ async def focus_today(
     snapshot = await build_context_snapshot(
         user_id=user_id,
         lookahead_days=1,
+        bypass_cache=True,
         db_session=db_session,
         redis_store=redis_store,
         gcal_client=gcal_client,
@@ -57,6 +58,7 @@ async def focus_this_week(
     snapshot = await build_context_snapshot(
         user_id=user_id,
         lookahead_days=7,
+        bypass_cache=True,
         db_session=db_session,
         redis_store=redis_store,
         gcal_client=gcal_client,

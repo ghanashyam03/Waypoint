@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from typing import Any
@@ -5,7 +6,6 @@ from typing import Any
 from personal_os.agents.base import BaseAgent
 from personal_os.config import Settings, get_settings
 from personal_os.llm.base import LLMProvider, Message
-from personal_os.llm.factory import get_provider
 from personal_os.memory.context_builder import ContextSnapshot
 from personal_os.reasoning.decision_engine import calculate_deterministic_priority
 from personal_os.reasoning.models import PriorityItem, ReasoningFactor
@@ -19,7 +19,7 @@ class PrioritizationAgent(BaseAgent):
         self, llm_provider: LLMProvider | None = None, settings: Settings | None = None
     ) -> None:
         self.settings = settings or get_settings()
-        self.llm_provider = llm_provider or get_provider(self.settings)
+        self.llm_provider = llm_provider
 
     async def run(self, snapshot: ContextSnapshot, **kwargs: Any) -> list[PriorityItem]:
         """Calculates item priorities and resolves qualitative details using the LLM."""
@@ -94,8 +94,10 @@ class PrioritizationAgent(BaseAgent):
         # 4. Invoke LLM chat
         llm_response = ""
         try:
+            if self.llm_provider is None:
+                raise RuntimeError("LLM provider unavailable.")
             msg = Message(role="user", content=prompt)
-            response = await self.llm_provider.chat([msg])
+            response = await asyncio.wait_for(self.llm_provider.chat([msg]), timeout=12.0)
             llm_response = response.text
         except Exception:
             # Degrade gracefully: proceed with 0.0 adjustments if LLM call fails

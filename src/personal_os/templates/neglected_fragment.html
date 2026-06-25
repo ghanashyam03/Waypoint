@@ -1,0 +1,47 @@
+<div id="neglected-container">
+    <div class="grid-2">
+        <!-- Column 1: Neglected Items -->
+        <div>
+            <h2 style="font-size: 1.5rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
+                <span>⏳</span> Neglected Areas
+            </h2>
+            {% if neglected %}
+                {% for item in neglected %}
+                <div class="card" style="border-left: 4px solid var(--status-warning); padding: 1.5rem; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <h4 style="font-size: 1.15rem; font-weight: 600;">{{ item.title }}</h4>
+                        <span class="risk-badge" style="background: rgba(245, 158, 11, 0.1); color: var(--status-warning);">{{ item.severity }}</span>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 0.95rem;">{{ item.reason }}</p>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="card" style="text-align: center; padding: 3rem 1.5rem;">
+                    <p style="color: var(--text-secondary);">No neglected goals or commitments found. Excellent progress!</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Column 2: At-Risk Items -->
+        <div>
+            <h2 style="font-size: 1.5rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
+                <span>🚨</span> At-Risk Deadlines
+            </h2>
+            {% if at_risk %}
+                {% for item in at_risk %}
+                <div class="card" style="border-left: 4px solid var(--status-danger); padding: 1.5rem; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <h4 style="font-size: 1.15rem; font-weight: 600;">{{ item.title }}</h4>
+                        <span class="risk-badge">{{ item.severity }}</span>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 0.95rem;">{{ item.reason }}</p>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="card" style="text-align: center; padding: 3rem 1.5rem;">
+                    <p style="color: var(--text-secondary);">All deadlines are secure. No risks detected!</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>

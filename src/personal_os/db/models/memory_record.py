@@ -55,9 +55,3 @@ class MemoryRecord(Base):
     metadata_dict: Mapped[dict[str, Any] | None] = mapped_column(
         "metadata", JSON, nullable=True
     )
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Add vector similarity query method to retrieve relevant context items
-# from long-term memory based on cosine distance.
-"""

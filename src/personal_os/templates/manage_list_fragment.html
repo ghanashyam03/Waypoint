@@ -1,0 +1,76 @@
+<div id="items-list-container">
+    {% if items %}
+        {% for item in items %}
+        <div class="card" style="margin-bottom: 1rem; padding: 1.5rem; border-left: 4px solid {% if item.priority == 'critical' %}var(--status-danger){% elif item.priority == 'high' %}var(--status-warning){% else %}var(--border-color){% endif %};">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+                <div style="flex-grow: 1;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+                        <h4 style="font-size: 1.2rem; font-weight: 600; margin-bottom: 0;">{{ item.title }}</h4>
+                        <span class="factor-badge" style="margin: 0; background: rgba(255,255,255,0.03);">{{ item.status }}</span>
+                        <span class="factor-badge" style="margin: 0; background: rgba(99,102,241,0.05); color: var(--accent-primary);">{{ item.priority }}</span>
+                    </div>
+                    {% if item.description %}
+                    <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 0.75rem;">{{ item.description }}</p>
+                    {% endif %}
+                    
+                    <div style="display: flex; gap: 1.5rem; font-size: 0.85rem; color: var(--text-muted); flex-wrap: wrap;">
+                        {% if type == 'task' %}
+                            {% if item.due_date %}
+                            <span>📅 Due: {{ item.due_date.strftime('%Y-%m-%d %I:%M %p') }}</span>
+                            {% endif %}
+                        {% elif type == 'goal' %}
+                            {% if item.target_date %}
+                            <span>📅 Target: {{ item.target_date.strftime('%Y-%m-%d %I:%M %p') }}</span>
+                            {% endif %}
+                        {% elif type == 'commitment' %}
+                            {% if item.committed_to %}
+                            <span>👤 Committed To: {{ item.committed_to }}</span>
+                            {% endif %}
+                            {% if item.deadline %}
+                            <span>📅 Deadline: {{ item.deadline.strftime('%Y-%m-%d %I:%M %p') }}</span>
+                            {% endif %}
+                        {% endif %}
+                        <span>🕒 Created: {{ item.created_at.strftime('%Y-%m-%d') }}</span>
+                    </div>
+                </div>
+
+                <!-- Actions Block -->
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <!-- Update status quick button -->
+                    {% if type == 'task' and item.status != 'done' and item.status != 'archived' %}
+                    <button class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;"
+                            hx-post="/api/views/manage/update-status?type=task&id={{ item.id }}&status=done"
+                            hx-swap="none">
+                        ✓ Complete
+                    </button>
+                    {% elif type == 'goal' and item.status == 'active' %}
+                    <button class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;"
+                            hx-post="/api/views/manage/update-status?type=goal&id={{ item.id }}&status=completed"
+                            hx-swap="none">
+                        ✓ Complete
+                    </button>
+                    {% elif type == 'commitment' and item.status == 'pending' %}
+                    <button class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;"
+                            hx-post="/api/views/manage/update-status?type=commitment&id={{ item.id }}&status=fulfilled"
+                            hx-swap="none">
+                        ✓ Fulfil
+                    </button>
+                    {% endif %}
+
+                    <!-- Delete button -->
+                    <button class="btn btn-danger btn-sm" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;"
+                            hx-delete="/api/views/manage/delete?type={{ type }}&id={{ item.id }}"
+                            hx-confirm="Are you sure you want to delete/archive this {{ type }}?"
+                            hx-swap="none">
+                        🗑️ Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card" style="text-align: center; padding: 4rem 2rem;">
+            <p style="color: var(--text-secondary);">No {{ type }}s found matching current filter.</p>
+        </div>
+    {% endif %}
+</div>

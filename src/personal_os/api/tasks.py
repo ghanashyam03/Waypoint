@@ -4,13 +4,12 @@ import uuid
 from typing import Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from personal_os.api.deps import get_current_user, get_db
 from personal_os.api.schemas import TaskCreate, TaskRead, TaskUpdate
 from personal_os.core.logging import get_logger
 from personal_os.db.models.task import Task
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/tasks", tags=["Tasks"])
@@ -50,12 +49,16 @@ async def create_task(
     _user_id: str = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Task:
-    task = Task(**body.model_dump())
-    db.add(task)
-    await db.commit()
-    await db.refresh(task)
-    logger.info("Task created.", task_id=str(task.id), title=task.title)
-    return task
+    try:
+        task = Task(**body.model_dump())
+        db.add(task)
+        await db.commit()
+        await db.refresh(task)
+        logger.info("Task created.", task_id=str(task.id), title=task.title)
+        return task
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.get(
@@ -93,14 +96,18 @@ async def update_task(
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")
 
-    update_data = body.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(task, field, value)
+    try:
+        update_data = body.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(task, field, value)
 
-    await db.commit()
-    await db.refresh(task)
-    logger.info("Task updated.", task_id=str(task.id))
-    return task
+        await db.commit()
+        await db.refresh(task)
+        logger.info("Task updated.", task_id=str(task.id))
+        return task
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.delete(
@@ -119,6 +126,10 @@ async def delete_task(
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")
 
-    task.status = "archived"
-    await db.commit()
-    logger.info("Task archived.", task_id=str(task.id))
+    try:
+        task.status = "archived"
+        await db.commit()
+        logger.info("Task archived.", task_id=str(task.id))
+    except Exception:
+        await db.rollback()
+        raise

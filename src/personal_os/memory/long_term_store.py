@@ -260,7 +260,7 @@ class LongTermStore:
     ) -> list[MemoryRecord]:
         """Query semantically similar memories directly by vector embedding.
 
-        # TODO(prompt-3): Update this to leverage retrieve_relevant.
+        # Future work: update this to leverage retrieve_relevant.
         """
         try:
             distance_expr = MemoryRecord.embedding.cosine_distance(query_embedding)
@@ -274,8 +274,3 @@ class LongTermStore:
             return list(result.scalars().all())
         except Exception as e:
             raise StorageError(f"Failed to search similar memories: {str(e)}")
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Embed LLM summarization pipeline here to build memory reflections.
-"""

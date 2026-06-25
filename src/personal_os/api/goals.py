@@ -4,13 +4,12 @@ import uuid
 from typing import Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from personal_os.api.deps import get_current_user, get_db
 from personal_os.api.schemas import GoalCreate, GoalRead, GoalUpdate
 from personal_os.core.logging import get_logger
 from personal_os.db.models.goal import Goal
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/goals", tags=["Goals"])
@@ -50,12 +49,16 @@ async def create_goal(
     _user_id: str = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Goal:
-    goal = Goal(**body.model_dump())
-    db.add(goal)
-    await db.commit()
-    await db.refresh(goal)
-    logger.info("Goal created.", goal_id=str(goal.id), title=goal.title)
-    return goal
+    try:
+        goal = Goal(**body.model_dump())
+        db.add(goal)
+        await db.commit()
+        await db.refresh(goal)
+        logger.info("Goal created.", goal_id=str(goal.id), title=goal.title)
+        return goal
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.get(
@@ -93,14 +96,18 @@ async def update_goal(
     if not goal:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found.")
 
-    update_data = body.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(goal, field, value)
+    try:
+        update_data = body.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(goal, field, value)
 
-    await db.commit()
-    await db.refresh(goal)
-    logger.info("Goal updated.", goal_id=str(goal.id))
-    return goal
+        await db.commit()
+        await db.refresh(goal)
+        logger.info("Goal updated.", goal_id=str(goal.id))
+        return goal
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.delete(
@@ -119,6 +126,10 @@ async def delete_goal(
     if not goal:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found.")
 
-    goal.status = "archived"
-    await db.commit()
-    logger.info("Goal archived.", goal_id=str(goal.id))
+    try:
+        goal.status = "archived"
+        await db.commit()
+        logger.info("Goal archived.", goal_id=str(goal.id))
+    except Exception:
+        await db.rollback()
+        raise

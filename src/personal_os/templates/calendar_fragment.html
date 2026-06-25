@@ -1,0 +1,35 @@
+<div id="calendar-status-container">
+    {% if connected %}
+    <div class="card" style="border-left: 4px solid var(--status-success);">
+        <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="color: var(--status-success);">●</span> Connected
+        </h3>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+            Your Google Calendar is successfully linked to **{{ email or 'authorized account' }}**. The reasoning engine is now consuming calendar event data for your briefing timeline.
+        </p>
+        
+        <div style="display: flex; gap: 1rem;">
+            <a href="/api/calendar/authorize" class="btn btn-secondary">Reconnect</a>
+            <button class="btn btn-danger" 
+                    hx-delete="/api/views/calendar/disconnect"
+                    hx-confirm="Are you sure you want to disconnect Google Calendar? This will disable context-aware scheduling."
+                    hx-swap="none">
+                Disconnect
+            </button>
+        </div>
+    </div>
+    {% else %}
+    <div class="card" style="border-left: 4px solid var(--status-warning);">
+        <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="color: var(--status-warning);">●</span> Disconnected
+        </h3>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+            Google Calendar is not connected. The reasoning engine will degrade gracefully to operate without scheduling constraints. Connect your calendar to sync focus block suggestions to your timeline.
+        </p>
+        
+        <a href="/api/calendar/authorize" class="btn btn-primary" style="text-decoration: none;">
+            Connect Google Calendar
+        </a>
+    </div>
+    {% endif %}
+</div>

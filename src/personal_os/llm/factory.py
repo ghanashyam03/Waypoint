@@ -27,15 +27,20 @@ def get_provider(settings: Settings | None = None) -> LLMProvider:
         return OpenRouterProvider(
             api_key=settings.OPENROUTER_API_KEY,
             model=settings.OPENROUTER_MODEL,
+            connect_timeout=settings.LLM_CONNECT_TIMEOUT,
+            read_timeout=settings.LLM_READ_TIMEOUT,
         )
     elif provider_choice == "ollama":
         return OllamaProvider(
             host=settings.OLLAMA_HOST,
             model=settings.OLLAMA_MODEL,
+            connect_timeout=settings.LLM_CONNECT_TIMEOUT,
+            read_timeout=settings.LLM_READ_TIMEOUT,
         )
     elif provider_choice == "local":
         return LocalModelProvider(
             model_path=settings.LOCAL_MODEL_PATH,
+            timeout=settings.LLM_READ_TIMEOUT,
         )
     else:
         raise ConfigurationError(
@@ -62,6 +67,8 @@ def get_embedding_provider(settings: Settings | None = None) -> EmbeddingProvide
         return OpenRouterEmbeddingProvider(
             api_key=settings.OPENROUTER_API_KEY,
             model=settings.OPENROUTER_EMBEDDING_MODEL,
+            connect_timeout=settings.LLM_CONNECT_TIMEOUT,
+            read_timeout=settings.LLM_READ_TIMEOUT,
         )
     elif provider_choice == "local":
         return LocalEmbeddingProvider(

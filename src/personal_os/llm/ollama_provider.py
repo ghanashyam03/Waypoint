@@ -18,12 +18,14 @@ class OllamaProvider(LLMProvider):
         self,
         host: str,
         model: str,
-        timeout: float = 60.0,
+        connect_timeout: float = 10.0,
+        read_timeout: float = 30.0,
         max_retries: int = 3,
     ) -> None:
         self.host = host.rstrip("/")
         self.model = model
-        self.timeout = timeout
+        self.connect_timeout = connect_timeout
+        self.read_timeout = read_timeout
         self.max_retries = max_retries
 
     async def _request(self, payload: dict[str, Any]) -> LLMResponse:
@@ -32,10 +34,11 @@ class OllamaProvider(LLMProvider):
         attempt = 0
         backoff = 1.0
 
+        timeout_config = httpx.Timeout(self.read_timeout, connect=self.connect_timeout)
         while True:
             attempt += 1
             try:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                async with httpx.AsyncClient(timeout=timeout_config) as client:
                     response = await client.post(url, json=payload)
 
                     if response.status_code != 200:

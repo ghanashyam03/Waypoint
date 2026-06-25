@@ -7,7 +7,7 @@ from personal_os.agents.reflection_agent import ReflectionAgent
 from personal_os.agents.risk_agent import RiskAgent
 from personal_os.agents.schedule_agent import ScheduleAgent
 from personal_os.memory.context_builder import ContextSnapshot
-from personal_os.reasoning.models import Recommendation
+from personal_os.reasoning.models import Recommendation, ScheduleBlock
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -83,6 +83,21 @@ class Coordinator(BaseAgent):
             degraded_notes.append(f"ScheduleAgent failed: {str(e)}")
             unscheduled_items = prioritized_items
 
+        calendar_blocks = [
+            ScheduleBlock(
+                item_id=event.id,
+                item_type="calendar_event",
+                title=event.title,
+                start_time=event.start,
+                end_time=event.end,
+                duration_minutes=max(
+                    0, int((event.end - event.start).total_seconds() // 60)
+                ),
+            )
+            for event in normalized_snapshot.calendar_events
+            if event.start.date() == normalized_snapshot.as_of_timestamp.date()
+        ]
+
         # 5. Reflection Memory Logging
         try:
             await self.reflection_agent.execute(
@@ -99,7 +114,10 @@ class Coordinator(BaseAgent):
             as_of_timestamp=normalized_snapshot.as_of_timestamp,
             prioritized_items=prioritized_items,
             risk_items=risk_items,
-            schedule=schedule_blocks,
+            schedule=sorted(
+                [*schedule_blocks, *calendar_blocks],
+                key=lambda block: block.start_time,
+            ),
             unscheduled_items=unscheduled_items,
             degraded=degraded,
             degraded_note="; ".join(degraded_notes) if degraded_notes else None,

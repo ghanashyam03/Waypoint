@@ -97,10 +97,5 @@ class ShortTermStore:
     async def close(self) -> None:
         """Closes the Redis client connection pool."""
         if self._client is not None:
-            await self._client.close()
+            await self._client.aclose()
             self._client = None
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Implement short-term memory sliding window consolidation and LLM-driven working context summaries.
-"""

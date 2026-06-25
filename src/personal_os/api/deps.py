@@ -1,20 +1,90 @@
 """FastAPI dependency providers for the Personal OS API layer."""
 
+import json
+import os
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any
 
 import bcrypt
-from fastapi import Cookie, Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from personal_os.config import Settings, get_settings
 from personal_os.core.logging import get_logger
-from personal_os.db.base import AsyncSessionLocal
 from personal_os.memory.long_term_store import LongTermStore
 from personal_os.memory.short_term_store import ShortTermStore
 
 logger = get_logger(__name__)
+
+USER_FILE_PATH = Path("secrets/user.json")
+
+
+def get_user_credentials(settings: Settings | None = None) -> dict[str, str] | None:
+    """Retrieve user credentials from secrets/user.json or fallback to settings."""
+    if USER_FILE_PATH.exists():
+        try:
+            with open(USER_FILE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if "username" in data and "password_hash" in data:
+                return data
+        except Exception as e:
+            logger.error("Error loading secrets/user.json", error=str(e))
+
+    # Fallback to settings APP_PASSWORD_HASH if valid
+    if settings is None:
+        settings = get_settings()
+    pwd_hash = settings.APP_PASSWORD_HASH
+    template_password_hash = "$2b$12$pNzsxJxKXc2ZaCXHo9EnPOVkYzNOtsqUo/FzT1kVilr78PRuiCWP6"
+    placeholders = {
+        template_password_hash,
+        "<run setup script to generate — do not fill in manually>",
+        "<run setup script to generate - do not fill in manually>",
+        "change-me",
+        "admin",
+        "",
+        None,
+    }
+    if pwd_hash and pwd_hash.strip() not in placeholders and pwd_hash.strip().startswith("$2b$"):
+        return {
+            "username": settings.USER_ID or "default",
+            "password_hash": pwd_hash.strip(),
+        }
+
+    return None
+
+
+def save_user_credentials(username: str, password_hash: str) -> None:
+    """Save user credentials to secrets/user.json and update .env."""
+    os.makedirs(USER_FILE_PATH.parent, exist_ok=True)
+    with open(USER_FILE_PATH, "w", encoding="utf-8") as f:
+        json.dump({"username": username, "password_hash": password_hash}, f)
+
+    settings = get_settings()
+    settings.APP_PASSWORD_HASH = password_hash
+    settings.USER_ID = username
+
+    env_path = ".env"
+    if os.path.exists(env_path):
+        try:
+            with open(env_path, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+            for key, val in [("APP_PASSWORD_HASH", password_hash), ("USER_ID", username)]:
+                found = False
+                for i, line in enumerate(lines):
+                    if line.strip().startswith(f"{key}="):
+                        lines[i] = f"{key}={val}\n"
+                        found = True
+                        break
+                if not found:
+                    if lines and not lines[-1].endswith("\n"):
+                        lines.append("\n")
+                    lines.append(f"{key}={val}\n")
+            with open(env_path, "w", encoding="utf-8") as f:
+                f.writelines(lines)
+        except Exception as e:
+            logger.error("Failed to write user credentials to .env", error=str(e))
+
 
 # ---------------------------------------------------------------------------
 # Session cookie helpers
@@ -31,7 +101,7 @@ def make_serializer(secret_key: str) -> URLSafeTimedSerializer:
 def create_session_cookie(secret_key: str, user_id: str) -> str:
     """Create a signed, time-limited session token for the given user_id."""
     s = make_serializer(secret_key)
-    return s.dumps({"uid": user_id})  # type: ignore[no-any-return]
+    return s.dumps({"uid": user_id})
 
 
 def verify_session_cookie(secret_key: str, token: str) -> str | None:
@@ -69,6 +139,12 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or invalid. Please log in again.",
         )
+    creds = get_user_credentials(settings)
+    if not creds or user_id != creds["username"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or session mismatch.",
+        )
     return user_id
 
 
@@ -77,14 +153,18 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
+
+
 # ---------------------------------------------------------------------------
 # DB / Store dependency providers
 # ---------------------------------------------------------------------------
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Yields an async SQLAlchemy session."""
-    async with AsyncSessionLocal() as session:
+    """Dependency injection provider that yields a transaction-scoped database session."""
+    from personal_os.db.base import get_sessionmaker
+    sessionmaker = get_sessionmaker()
+    async with sessionmaker() as session:
         try:
             yield session
         finally:
@@ -115,9 +195,9 @@ def get_llm_provider(
 ) -> Any:
     """Resolve and return the configured LLM provider. Returns None if not configured."""
     try:
-        from personal_os.llm.factory import get_llm_provider as _factory
+        from personal_os.llm.factory import get_provider
 
-        return _factory(settings)
+        return get_provider(settings)
     except Exception as exc:
         logger.warning(
             "LLM provider could not be initialized; recommendations will use deterministic mode only.",

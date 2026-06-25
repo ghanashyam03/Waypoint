@@ -91,3 +91,28 @@ async def test_google_calendar_client_list_events() -> None:
         assert events[0].start == datetime.datetime.fromisoformat(
             "2026-06-24T14:00:00Z"
         )
+
+
+def test_google_calendar_token_refresh() -> None:
+    """Verifies that an expired credentials token with a refresh token is transparently refreshed and saved."""
+    from personal_os.integrations.google_calendar.auth import get_calendar_credentials
+
+    mock_creds = MagicMock()
+    mock_creds.valid = False
+    mock_creds.expired = True
+    mock_creds.refresh_token = "valid-refresh-token"
+    mock_creds.to_json.return_value = '{"token": "new-access-token"}'
+
+    with (
+        patch("os.path.exists", side_effect=lambda _path: True),
+        patch("os.makedirs"),
+        patch("builtins.open", MagicMock()),
+        patch("google.oauth2.credentials.Credentials.from_authorized_user_file", return_value=mock_creds),
+    ):
+        refreshed_creds = get_calendar_credentials()
+
+        # Assert refresh was called
+        mock_creds.refresh.assert_called_once()
+        # Assert returned credentials are returned
+        assert refreshed_creds == mock_creds
+

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}This Week - Personal OS{% endblock %}
+
+{% block content %}
+<header style="margin-bottom: 2.5rem;">
+    <h1 style="font-size: 2.5rem; font-weight: 700;">📅 This Week's Focus</h1>
+    <p class="page-subtitle">A medium-term projection of priorities, deadlines, and schedule blocks.</p>
+</header>
+
+<!-- Lazy loaded briefing container -->
+<div id="focus-container" 
+     hx-get="/api/views/week-fragment" 
+     hx-trigger="load" 
+     hx-swap="outerHTML">
+    
+    <!-- Premium loading state card -->
+    <div class="card" style="text-align: center; padding: 5rem 2rem;">
+        <div class="spinner-glow" style="width: 40px; height: 40px; border-radius: 50%; background: var(--accent-primary); margin: 0 auto 1.5rem auto; box-shadow: 0 0 20px var(--accent-primary); animation: pulse-glow 1.5s infinite alternate;"></div>
+        <h3 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem;">Synthesizing Weekly Briefing</h3>
+        <p style="color: var(--text-secondary); max-width: 400px; margin: 0 auto;">
+            Generating 7-day lookahead context for tasks, commitments, and calendar availability...
+        </p>
+    </div>
+</div>
+
+<style>
+@keyframes pulse-glow {
+    0% {
+        transform: scale(0.9);
+        box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+    }
+    100% {
+        transform: scale(1.1);
+        box-shadow: 0 0 30px rgba(99, 102, 241, 0.8);
+    }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleWhy(button) {
+        const content = button.closest('.focus-item').querySelector('.why-content');
+        const arrow = button.querySelector('.arrow');
+        
+        if (content.style.display === 'none' || !content.style.display) {
+            content.style.display = 'block';
+            arrow.textContent = '▲';
+            button.style.color = 'var(--text-primary)';
+        } else {
+            content.style.display = 'none';
+            arrow.textContent = '▼';
+            button.style.color = 'var(--text-secondary)';
+        }
+    }
+</script>
+{% endblock %}

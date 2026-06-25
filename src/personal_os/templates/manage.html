@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Items - Personal OS{% endblock %}
+
+{% block content %}
+<header style="margin-bottom: 2.5rem;">
+    <h1 style="font-size: 2.5rem; font-weight: 700;">⚡ Manage Items</h1>
+    <p class="page-subtitle">Create and organize your tasks, long-term goals, and commitments.</p>
+</header>
+
+<div class="grid-3" style="grid-template-columns: 1fr 2fr; gap: 2.5rem;">
+    <!-- Column 1: Creation Forms -->
+    <div>
+        <div class="card" style="position: sticky; top: 2rem;">
+            <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;" id="form-title">
+                <span>➕</span> Create Task
+            </h3>
+            
+            <!-- Type Selector Tabs to toggle forms -->
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; background: rgba(0,0,0,0.2); padding: 0.25rem; border-radius: var(--radius-sm);">
+                <button type="button" class="btn btn-secondary" style="flex: 1; padding: 0.5rem; font-size: 0.85rem;" onclick="switchForm('task')">Task</button>
+                <button type="button" class="btn btn-secondary" style="flex: 1; padding: 0.5rem; font-size: 0.85rem;" onclick="switchForm('goal')">Goal</button>
+                <button type="button" class="btn btn-secondary" style="flex: 1; padding: 0.5rem; font-size: 0.85rem;" onclick="switchForm('commitment')">Commitment</button>
+            </div>
+
+            <!-- Task Form -->
+            <form id="capture-form" hx-post="/api/views/manage/create?type=task" hx-swap="none" hx-on::after-request="if(event.detail.successful) { this.reset(); showToast('Task created successfully', 'success'); }">
+                <div class="form-group">
+                    <label class="form-label" for="capture-title">Title</label>
+                    <input type="text" id="capture-title" name="title" class="form-control" placeholder="What needs to be done?" required minlength="1" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="task-desc">Description</label>
+                    <textarea id="task-desc" name="description" class="form-control" rows="3" placeholder="Additional details..."></textarea>
+                </div>
+                <div class="grid-2" style="gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label class="form-label" for="capture-priority">Priority</label>
+                        <select id="capture-priority" name="priority" class="form-control">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="task-status">Status</label>
+                        <select id="task-status" name="status" class="form-control">
+                            <option value="todo" selected>Todo</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="done">Done</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="capture-date">Due Date</label>
+                    <input type="date" id="capture-date" name="due_date" class="form-control">
+                </div>
+                <button type="submit" id="capture-submit" class="btn btn-primary" style="width: 100%;">Create Task</button>
+            </form>
+
+            <!-- Goal Form -->
+            <form id="form-goal" hx-post="/api/views/manage/create?type=goal" hx-swap="none" hx-on::after-request="if(event.detail.successful) { this.reset(); showToast('Goal created successfully', 'success'); }" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label" for="goal-title">Title</label>
+                    <input type="text" id="goal-title" name="title" class="form-control" placeholder="Target goal..." required minlength="1" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="goal-desc">Description</label>
+                    <textarea id="goal-desc" name="description" class="form-control" rows="3" placeholder="Why is this goal important?"></textarea>
+                </div>
+                <div class="grid-2" style="gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label class="form-label" for="goal-priority">Priority</label>
+                        <select id="goal-priority" name="priority" class="form-control">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="goal-status">Status</label>
+                        <select id="goal-status" name="status" class="form-control">
+                            <option value="active" selected>Active</option>
+                            <option value="completed">Completed</option>
+                            <option value="archived">Archived</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="goal-target">Target Date</label>
+                    <input type="date" id="goal-target" name="target_date" class="form-control">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Create Goal</button>
+            </form>
+
+            <!-- Commitment Form -->
+            <form id="form-commitment" hx-post="/api/views/manage/create?type=commitment" hx-swap="none" hx-on::after-request="if(event.detail.successful) { this.reset(); showToast('Commitment created successfully', 'success'); }" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label" for="comm-title">Title</label>
+                    <input type="text" id="comm-title" name="title" class="form-control" placeholder="What did you promise?" required minlength="1" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="comm-desc">Description</label>
+                    <textarea id="comm-desc" name="description" class="form-control" rows="3" placeholder="Details..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="comm-to">Committed To</label>
+                    <input type="text" id="comm-to" name="committed_to" class="form-control" placeholder="e.g. John Doe, Client, Team">
+                </div>
+                <div class="grid-2" style="gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label class="form-label" for="comm-status">Status</label>
+                        <select id="comm-status" name="status" class="form-control">
+                            <option value="pending" selected>Pending</option>
+                            <option value="fulfilled">Fulfilled</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="comm-due">Deadline</label>
+                        <input type="date" id="comm-due" name="deadline" class="form-control">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Create Commitment</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Column 2: Lists & Filters -->
+    <div>
+        <div class="card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <!-- Tab switching for Lists -->
+                <div style="display: flex; gap: 0.5rem;" id="list-tabs">
+                    <button class="btn btn-primary btn-sm" onclick="switchList('task', this)">Tasks</button>
+                    <button class="btn btn-secondary btn-sm" onclick="switchList('goal', this)">Goals</button>
+                    <button class="btn btn-secondary btn-sm" onclick="switchList('commitment', this)">Commitments</button>
+                </div>
+                <!-- Status Filter -->
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <label for="filter-status" class="form-label" style="margin-bottom: 0;">Status:</label>
+                    <select id="filter-status" class="form-control" style="width: 150px; padding: 0.5rem;" onchange="applyFilter()">
+                        <option value="">All</option>
+                        <option value="todo">Todo</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="done">Done</option>
+                        <option value="active">Active</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Pending</option>
+                        <option value="fulfilled">Fulfilled</option>
+                        <option value="archived">Archived</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Unified list container -->
+        <div id="items-list-container" 
+             hx-get="/api/views/manage-list?type=task" 
+             hx-trigger="load, refreshItems from:body" 
+             hx-swap="innerHTML">
+            <!-- Loader placeholder -->
+            <div style="text-align: center; padding: 3rem;">
+                <div class="brand-dot" style="margin: 0 auto; width: 15px; height: 15px; animation: pulse 1s infinite alternate;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentType = 'task';
+
+    function switchForm(type) {
+        // Toggle active forms
+        document.getElementById('capture-form').style.display = type === 'task' ? 'block' : 'none';
+        document.getElementById('form-goal').style.display = type === 'goal' ? 'block' : 'none';
+        document.getElementById('form-commitment').style.display = type === 'commitment' ? 'block' : 'none';
+        
+        // Update title
+        const titleSpan = document.getElementById('form-title').querySelector('span');
+        document.getElementById('form-title').innerHTML = `<span>➕</span> Create ${type.charAt(0).toUpperCase() + type.slice(1)}`;
+    }
+
+    function switchList(type, btn) {
+        currentType = type;
+        
+        // Update active tab style
+        const buttons = document.getElementById('list-tabs').querySelectorAll('button');
+        buttons.forEach(b => {
+            b.className = 'btn btn-secondary btn-sm';
+        });
+        btn.className = 'btn btn-primary btn-sm';
+        
+        // Apply appropriate status options
+        const statusSelect = document.getElementById('filter-status');
+        statusSelect.value = ""; // reset filter
+        
+        // Trigger HTMX reload
+        applyFilter();
+    }
+
+    function applyFilter() {
+        const status = document.getElementById('filter-status').value;
+        const container = document.getElementById('items-list-container');
+        
+        // Formulate GET url
+        let url = `/api/views/manage-list?type=${currentType}`;
+        if (status) {
+            url += `&status=${status}`;
+        }
+        
+        // Set attributes and request
+        container.setAttribute('hx-get', url);
+        htmx.process(container);
+        htmx.trigger(container, 'load');
+    }
+</script>
+{% endblock %}

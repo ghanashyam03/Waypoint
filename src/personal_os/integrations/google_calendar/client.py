@@ -184,8 +184,3 @@ class GoogleCalendarClient:
             raise IntegrationError(
                 f"Google Calendar API single event fetch failed (id {event_id}): {str(e)}"
             )
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Build event deduplication and calendar write/update operations.
-"""

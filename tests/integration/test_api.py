@@ -5,6 +5,7 @@ httpx's AsyncClient with the FastAPI app mounted in-process.
 No external services (DB, Redis, LLM) are called — all dependencies are overridden.
 """
 
+import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime, timezone
 from typing import Any
@@ -14,11 +15,9 @@ import bcrypt
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-
 from personal_os.api.deps import (
     SESSION_COOKIE_NAME,
     create_session_cookie,
-    get_current_user,
     get_db,
     get_gcal_client,
     get_llm_provider,
@@ -34,147 +33,10 @@ from personal_os.reasoning.models import (
     ScheduleBlock,
 )
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
-
+# Shared fixtures are now loaded from tests/conftest.py
 TEST_PASSWORD = "test-password-123"
-TEST_PASSWORD_HASH = bcrypt.hashpw(TEST_PASSWORD.encode(), bcrypt.gensalt()).decode()
 TEST_SECRET = "test-secret-key-32chars-long-000"
 TEST_USER_ID = "test-user"
-
-
-@pytest.fixture
-def test_settings() -> Settings:
-    """Returns test settings with auth configured."""
-    return Settings(
-        APP_PASSWORD_HASH=TEST_PASSWORD_HASH,
-        SECRET_KEY=TEST_SECRET,
-        USER_ID=TEST_USER_ID,
-        ENV="test",
-        DATABASE_URL="postgresql+asyncpg://test:test@localhost:5432/test_db",
-    )
-
-
-@pytest.fixture
-def valid_session_cookie(test_settings: Settings) -> str:
-    """Returns a valid signed session cookie for tests."""
-    return create_session_cookie(test_settings.SECRET_KEY, test_settings.USER_ID)
-
-
-@pytest.fixture
-def mock_recommendation() -> Recommendation:
-    """Returns a sample Recommendation object."""
-    return Recommendation(
-        as_of_timestamp=datetime.now(timezone.utc),
-        prioritized_items=[
-            PriorityItem(
-                item_id="task-001",
-                item_type="task",
-                title="Write quarterly report",
-                deterministic_score=0.85,
-                qualitative_adjustment=0.05,
-                final_score=0.90,
-                reasoning_factors=[
-                    ReasoningFactor(
-                        name="Urgency",
-                        value=0.9,
-                        contribution=0.315,
-                        description="Deadline is in 18 hours",
-                    ),
-                    ReasoningFactor(
-                        name="Importance",
-                        value=1.0,
-                        contribution=0.30,
-                        description="High priority task",
-                    ),
-                ],
-                rationale="Critical deadline tomorrow. This is your top priority.",
-            )
-        ],
-        risk_items=[
-            RiskItem(
-                item_id="commitment-001",
-                item_type="commitment",
-                title="Reply to client email",
-                severity="high",
-                reason="Untouched for 8 days (threshold: 7 days)",
-            )
-        ],
-        schedule=[
-            ScheduleBlock(
-                item_id="task-001",
-                item_type="task",
-                title="Write quarterly report",
-                start_time=datetime.now(timezone.utc),
-                end_time=datetime.now(timezone.utc),
-                duration_minutes=90,
-            )
-        ],
-        unscheduled_items=[],
-        degraded=False,
-    )
-
-
-@pytest.fixture
-def app_with_overrides(test_settings: Settings, mock_recommendation: Recommendation) -> FastAPI:
-    """Returns a FastAPI app with all external dependencies overridden."""
-    from personal_os.main import app
-
-    # Mock DB session
-    async def mock_db() -> AsyncGenerator[MagicMock, None]:
-        session = MagicMock()
-        session.execute = AsyncMock(return_value=MagicMock(scalars=MagicMock(return_value=MagicMock(all=MagicMock(return_value=[])))))
-        session.commit = AsyncMock()
-        session.refresh = AsyncMock()
-        session.close = AsyncMock()
-        session.add = MagicMock()
-        yield session
-
-    async def mock_redis() -> AsyncGenerator[MagicMock, None]:
-        yield MagicMock()
-
-    def mock_long_term() -> MagicMock:
-        return MagicMock()
-
-    def mock_llm() -> None:
-        return None
-
-    def mock_gcal() -> None:
-        return None
-
-    def mock_user() -> str:
-        return TEST_USER_ID
-
-    app.dependency_overrides[get_settings] = lambda: test_settings
-    app.dependency_overrides[get_db] = mock_db
-    app.dependency_overrides[get_short_term_store] = mock_redis
-    app.dependency_overrides[get_long_term_store] = mock_long_term
-    app.dependency_overrides[get_llm_provider] = mock_llm
-    app.dependency_overrides[get_gcal_client] = mock_gcal
-
-    yield app
-
-    app.dependency_overrides.clear()
-
-
-@pytest.fixture
-async def authed_client(
-    app_with_overrides: FastAPI, valid_session_cookie: str
-) -> AsyncGenerator[AsyncClient, None]:
-    """Returns an authenticated async test client."""
-    transport = ASGITransport(app=app_with_overrides)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        client.cookies.set(SESSION_COOKIE_NAME, valid_session_cookie)
-        yield client
-
-
-@pytest.fixture
-async def unauthed_client(app_with_overrides: FastAPI) -> AsyncGenerator[AsyncClient, None]:
-    """Returns an unauthenticated async test client."""
-    transport = ASGITransport(app=app_with_overrides)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        yield client
 
 
 # ---------------------------------------------------------------------------
@@ -200,7 +62,7 @@ class TestAuth:
     ) -> None:
         """Correct password sets session cookie and returns 200."""
         res = await unauthed_client.post(
-            "/api/auth/login", data={"password": TEST_PASSWORD}
+            "/api/auth/login", data={"username": TEST_USER_ID, "password": TEST_PASSWORD}
         )
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
@@ -209,7 +71,7 @@ class TestAuth:
     async def test_login_wrong_password(self, unauthed_client: AsyncClient) -> None:
         """Wrong password returns 401."""
         res = await unauthed_client.post(
-            "/api/auth/login", data={"password": "wrong-password"}
+            "/api/auth/login", data={"username": TEST_USER_ID, "password": "wrong-password"}
         )
         assert res.status_code == 401
 
@@ -355,14 +217,61 @@ class TestHealth:
         mock_redis.close = AsyncMock()
         mock_redis._get_client = AsyncMock(return_value=AsyncMock(ping=AsyncMock()))
 
-        mock_db_result = AsyncMock()
-
         with (
             patch("personal_os.api.health.ShortTermStore", return_value=mock_redis),
         ):
             res = await unauthed_client.get("/health")
             # Either 200 (healthy) or 503 (no DB in test) — just not 404/401
             assert res.status_code in (200, 503)
+
+
+# ---------------------------------------------------------------------------
+# Metrics Tests
+# ---------------------------------------------------------------------------
+
+
+class TestMetrics:
+    async def test_metrics_endpoint(self, app_with_overrides: FastAPI) -> None:
+        """GET /metrics is publicly accessible and returns task/goal metrics."""
+        from collections.abc import AsyncGenerator
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Setup mock db queries to return some test counts
+        async def mock_db_metrics() -> AsyncGenerator[MagicMock, None]:
+            session = MagicMock()
+            # Define mock results for execute()
+            mock_res_task = MagicMock()
+            mock_res_task.all.return_value = [("todo", "medium", 3), ("completed", "high", 5)]
+
+            mock_res_goal = MagicMock()
+            mock_res_goal.all.return_value = [("active", "high", 2)]
+
+            calls = 0
+            async def execute_side_effect(*args, **kwargs):
+                nonlocal calls
+                if calls == 0:
+                    calls += 1
+                    return mock_res_task
+                else:
+                    return mock_res_goal
+
+            session.execute = AsyncMock(side_effect=execute_side_effect)
+            session.close = AsyncMock()
+            yield session
+
+        app_with_overrides.dependency_overrides[get_db] = mock_db_metrics
+
+        transport = ASGITransport(app=app_with_overrides)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.get("/metrics")
+            assert res.status_code == 200
+            assert res.headers["content-type"].startswith("text/plain")
+            text = res.text
+            assert "# HELP personal_os_tasks_total" in text
+            assert 'personal_os_tasks_total{status="todo",priority="medium"} 3' in text
+            assert 'personal_os_tasks_total{status="completed",priority="high"} 5' in text
+            assert "# HELP personal_os_goals_total" in text
+            assert 'personal_os_goals_total{status="active",priority="high"} 2' in text
 
 
 # ---------------------------------------------------------------------------
@@ -400,21 +309,17 @@ class TestCalendar:
 # Tasks CRUD Tests
 # ---------------------------------------------------------------------------
 
-import uuid as _uuid
-import datetime as _dt
-
-
 def _make_task_row(**kwargs: Any) -> MagicMock:
     """Return a mock Task ORM row."""
     row = MagicMock()
-    row.id = kwargs.get("id", _uuid.uuid4())
+    row.id = kwargs.get("id", uuid.uuid4())
     row.title = kwargs.get("title", "Test task")
     row.description = kwargs.get("description", None)
     row.status = kwargs.get("status", "todo")
     row.priority = kwargs.get("priority", "medium")
     row.due_date = kwargs.get("due_date", None)
-    row.created_at = _dt.datetime.now(_dt.timezone.utc)
-    row.updated_at = _dt.datetime.now(_dt.timezone.utc)
+    row.created_at = datetime.now(timezone.utc)
+    row.updated_at = datetime.now(timezone.utc)
     row.__class__.__name__ = "Task"
     # Pydantic from_attributes: make attributes accessible
     for k, v in row.__dict__.items():
@@ -437,7 +342,6 @@ class TestTasksCRUD:
         task_row = _make_task_row(title="My new task")
 
         # Patch the DB dependency to return our mock task on refresh
-        from personal_os.api import tasks as tasks_module
 
         original_override = app_with_overrides.dependency_overrides.get(get_db)
 
@@ -464,11 +368,11 @@ class TestTasksCRUD:
             app_with_overrides.dependency_overrides[get_db] = original_override
 
         # 201 or 422 depending on mock setup — just verify the route is hit
-        assert res.status_code in (201, 422, 500)
+        assert res.status_code == 201
 
     async def test_get_task_not_found(self, app_with_overrides: FastAPI, valid_session_cookie: str) -> None:
         """GET /api/tasks/{id} returns 404 for unknown ID."""
-        fake_id = str(_uuid.uuid4())
+        fake_id = str(uuid.uuid4())
 
         async def mock_db_empty() -> AsyncGenerator[MagicMock, None]:
             session = MagicMock()
@@ -488,7 +392,7 @@ class TestTasksCRUD:
 
     async def test_delete_task_not_found(self, app_with_overrides: FastAPI, valid_session_cookie: str) -> None:
         """DELETE /api/tasks/{id} returns 404 for unknown ID."""
-        fake_id = str(_uuid.uuid4())
+        fake_id = str(uuid.uuid4())
 
         async def mock_db_empty() -> AsyncGenerator[MagicMock, None]:
             session = MagicMock()
@@ -523,7 +427,7 @@ class TestGoalsCRUD:
 
     async def test_get_goal_not_found(self, app_with_overrides: FastAPI, valid_session_cookie: str) -> None:
         """GET /api/goals/{id} returns 404 for unknown ID."""
-        fake_id = str(_uuid.uuid4())
+        fake_id = str(uuid.uuid4())
 
         async def mock_db_empty() -> AsyncGenerator[MagicMock, None]:
             session = MagicMock()
@@ -554,7 +458,7 @@ class TestCommitmentsCRUD:
 
     async def test_get_commitment_not_found(self, app_with_overrides: FastAPI, valid_session_cookie: str) -> None:
         """GET /api/commitments/{id} returns 404."""
-        fake_id = str(_uuid.uuid4())
+        fake_id = str(uuid.uuid4())
 
         async def mock_db_empty() -> AsyncGenerator[MagicMock, None]:
             session = MagicMock()
@@ -632,7 +536,8 @@ class TestTasksCRUDSuccess:
         self, app_with_overrides: FastAPI, valid_session_cookie: str
     ) -> None:
         """PATCH /api/tasks/{id} updates a found task and returns 200."""
-        import uuid as _u, datetime as _d
+        import datetime as _d
+        import uuid as _u
         task = MagicMock()
         task.id = _u.uuid4()
         task.title = "Original title"
@@ -658,7 +563,7 @@ class TestTasksCRUDSuccess:
         self, app_with_overrides: FastAPI, valid_session_cookie: str
     ) -> None:
         """DELETE /api/tasks/{id} archives a found task and returns 204."""
-        import uuid as _u, datetime as _d
+        import uuid as _u
         task = MagicMock()
         task.id = _u.uuid4()
         task.status = "todo"
@@ -698,7 +603,8 @@ class TestGoalsCRUDSuccess:
         self, app_with_overrides: FastAPI, valid_session_cookie: str
     ) -> None:
         """PATCH /api/goals/{id} returns 200 for a found goal."""
-        import uuid as _u, datetime as _d
+        import datetime as _d
+        import uuid as _u
         goal = MagicMock()
         goal.id = _u.uuid4()
         goal.title = "Learn Rust"
@@ -754,7 +660,8 @@ class TestCommitmentsCRUDSuccess:
         self, app_with_overrides: FastAPI, valid_session_cookie: str
     ) -> None:
         """PATCH /api/commitments/{id} returns 200 for a found commitment."""
-        import uuid as _u, datetime as _d
+        import datetime as _d
+        import uuid as _u
         commitment = MagicMock()
         commitment.id = _u.uuid4()
         commitment.title = "Send report"
@@ -821,5 +728,5 @@ class TestAuthEdgeCases:
 
         transport = ASGITransport(app=app_with_overrides)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            res = await client.post("/api/auth/login", data={"password": "anything"})
-        assert res.status_code == 503
+            res = await client.post("/api/auth/login", data={"username": "test-user", "password": "anything"})
+        assert res.status_code == 400

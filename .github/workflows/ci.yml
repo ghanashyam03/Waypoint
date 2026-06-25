@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  ci-check:
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: personal_os_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Setup Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install Poetry
+      uses: snok/install-poetry@v1
+      with:
+        virtualenvs-create: true
+        virtualenvs-in-project: true
+
+    - name: Cache Virtual Environment
+      id: cached-venv
+      uses: actions/cache@v4
+      with:
+        path: .venv
+        key: venv-${{ runner.os }}-${{ hashFiles('**/poetry.lock') }}
+
+    # Install dependencies only if cache missed
+    - name: Install Dependencies
+      if: steps.cached-venv.outputs.cache-hit != 'true'
+      run: poetry install --no-interaction --no-root
+
+    - name: Install Project Root
+      run: poetry install --no-interaction
+
+    - name: Run Ruff Linter
+      run: poetry run ruff check .
+
+    - name: Run Mypy Type Checker
+      run: poetry run mypy src
+
+    - name: Run Tests with Coverage Enforcement
+      env:
+        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/personal_os_dev
+        REDIS_URL: redis://localhost:6379/0
+      run: |
+        poetry run pytest \
+          --cov=src/personal_os/llm \
+          --cov=src/personal_os/db \
+          --cov=src/personal_os/memory \
+          --cov=src/personal_os/api \
+          --cov=src/personal_os/agents \
+          --cov=src/personal_os/reasoning \
+          --cov-report=term-missing \
+          --cov-fail-under=80

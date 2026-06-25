@@ -44,8 +44,3 @@ async def test_short_term_store_operations() -> None:
 
     # Clean up connections
     await store.close()
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Test Redis eviction states if memory limits are exceeded.
-"""

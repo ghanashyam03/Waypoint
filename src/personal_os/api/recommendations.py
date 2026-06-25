@@ -3,8 +3,6 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from personal_os.api.deps import (
     get_current_user,
     get_db,
@@ -16,7 +14,12 @@ from personal_os.api.deps import (
 from personal_os.core.logging import get_logger
 from personal_os.memory.long_term_store import LongTermStore
 from personal_os.memory.short_term_store import ShortTermStore
-from personal_os.reasoning.models import PriorityItem, Recommendation, RiskItem, ScheduleBlock
+from personal_os.reasoning.models import (
+    PriorityItem,
+    Recommendation,
+    RiskItem,
+    ScheduleBlock,
+)
 from personal_os.reasoning.query_router import (
     at_risk_deadlines,
     focus_this_week,
@@ -26,6 +29,7 @@ from personal_os.reasoning.query_router import (
     what_should_i_do_next,
     whats_blocking_progress,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/recommendations", tags=["Recommendations"])

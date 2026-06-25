@@ -17,13 +17,16 @@ def test_alembic_migrations_lifecycle() -> None:
     sync_db_url = db_url
     if "+asyncpg" in sync_db_url:
         sync_db_url = sync_db_url.replace("+asyncpg", "")
+    if "localhost" in sync_db_url:
+        sync_db_url = sync_db_url.replace("localhost", "127.0.0.1")
+
 
     # Connect to the default 'postgres' database to manage our test databases
     try:
         from sqlalchemy.engine import make_url
 
         base_url = make_url(sync_db_url)
-        postgres_admin_url = str(base_url.set(database="postgres"))
+        postgres_admin_url = base_url.set(database="postgres").render_as_string(hide_password=False)
 
         admin_engine = create_engine(postgres_admin_url, isolation_level="AUTOCOMMIT")
         with admin_engine.connect() as conn:
@@ -40,7 +43,8 @@ def test_alembic_migrations_lifecycle() -> None:
         conn.execute(text(f"CREATE DATABASE {test_db_name}"))
 
     try:
-        test_db_sync_url = str(base_url.set(database=test_db_name))
+        test_db_sync_url = base_url.set(database=test_db_name).render_as_string(hide_password=False)
+
         test_db_async_url = test_db_sync_url
         if "postgresql://" in test_db_async_url:
             test_db_async_url = test_db_async_url.replace(
@@ -54,12 +58,8 @@ def test_alembic_migrations_lifecycle() -> None:
             LOG_LEVEL="DEBUG",
         )
 
-        with (
-            patch(
-                "personal_os.db.migrations.env.get_settings", return_value=mock_settings
-            ),
-            patch("personal_os.db.base.get_settings", return_value=mock_settings),
-        ):
+        with patch("personal_os.config.get_settings", return_value=mock_settings):
+
             # Initialize Alembic config object pointing to local alembic.ini
             config = Config("alembic.ini")
 

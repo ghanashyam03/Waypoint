@@ -94,8 +94,33 @@ async def test_local_embedding_mock_mode() -> None:
     provider = LocalEmbeddingProvider(model_name="mock-model")
     res = await provider.embed(["test sentence"])
     assert len(res) == 1
-    assert len(res[0]) == 1536  # Default dimension in settings config
+    assert len(res[0]) == 384  # Default dimension in settings config
     assert res[0][0] == 0.1
+
+
+@pytest.mark.asyncio
+async def test_local_embedding_default_dimension_matches_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verifies default local embeddings produce the configured 384-dimensional vectors."""
+    settings = Settings(
+        EMBEDDING_PROVIDER="local",
+        LOCAL_EMBEDDING_MODEL="all-MiniLM-L6-v2",
+        VECTOR_DIMENSION=384,
+    )
+
+    class FakeEmbedding:
+        def tolist(self) -> list[float]:
+            return [0.1] * settings.VECTOR_DIMENSION
+
+    class FakeModel:
+        def encode(self, texts: list[str]) -> list[FakeEmbedding]:
+            return [FakeEmbedding() for _ in texts]
+
+    provider = LocalEmbeddingProvider(model_name=settings.LOCAL_EMBEDDING_MODEL)
+    monkeypatch.setattr(provider, "_load_model", lambda: FakeModel())
+
+    res = await provider.embed(["dimension check"])
+
+    assert len(res[0]) == settings.VECTOR_DIMENSION
 
 
 @pytest.mark.asyncio

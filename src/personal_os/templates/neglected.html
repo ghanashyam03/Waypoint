@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}At-Risk & Neglected - Personal OS{% endblock %}
+
+{% block content %}
+<header style="margin-bottom: 2.5rem;">
+    <h1 style="font-size: 2.5rem; font-weight: 700;">⚠️ At-Risk & Neglected Items</h1>
+    <p class="page-subtitle">Track things that might slip or have remained inactive too long.</p>
+</header>
+
+<!-- Lazy loaded container -->
+<div id="neglected-container" 
+     hx-get="/api/views/neglected-fragment" 
+     hx-trigger="load" 
+     hx-swap="outerHTML">
+    
+    <!-- Loading state card -->
+    <div class="card" style="text-align: center; padding: 5rem 2rem;">
+        <div class="spinner-glow" style="width: 40px; height: 40px; border-radius: 50%; background: var(--status-danger); margin: 0 auto 1.5rem auto; box-shadow: 0 0 20px var(--status-danger); animation: pulse-glow-red 1.5s infinite alternate;"></div>
+        <h3 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem;">Evaluating Risks</h3>
+        <p style="color: var(--text-secondary); max-width: 400px; margin: 0 auto;">
+            Scanning for inactive commitments and looming deadline risks...
+        </p>
+    </div>
+</div>
+
+<style>
+@keyframes pulse-glow-red {
+    0% {
+        transform: scale(0.9);
+        box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+    }
+    100% {
+        transform: scale(1.1);
+        box-shadow: 0 0 30px rgba(239, 68, 68, 0.8);
+    }
+}
+</style>
+{% endblock %}

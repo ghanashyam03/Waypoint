@@ -71,13 +71,16 @@ def calculate_importance_score(
         return 0.5, "Commitment default importance value."
 
     priority_lower = priority.lower()
-    if priority_lower == "high":
+    if priority_lower == "critical":
+        return 1.2, "Explicit critical priority flag."
+    elif priority_lower == "high":
         return 1.0, "Explicit high priority flag."
     elif priority_lower == "medium":
         return 0.5, "Explicit medium priority flag."
     elif priority_lower == "low":
         return 0.2, "Explicit low priority flag."
     return 0.5, f"Fallback default priority score for '{priority}'."
+
 
 
 def calculate_effort_score(effort_hours: float) -> tuple[float, str]:

@@ -11,8 +11,9 @@ logger = get_logger(__name__)
 class LocalModelProvider(LLMProvider):
     """LLM provider wrapper that loads models locally using Hugging Face transformers."""
 
-    def __init__(self, model_path: str | None) -> None:
+    def __init__(self, model_path: str | None, timeout: float = 30.0) -> None:
         self.model_path = model_path
+        self.timeout = timeout
         self._pipeline: Any = None
 
     def _load_pipeline(self) -> Any:
@@ -86,7 +87,12 @@ class LocalModelProvider(LLMProvider):
             max_new_tokens = kwargs.pop("max_new_tokens", kwargs.pop("max_tokens", 256))
 
             # Run text generation synchronously (or in threads if needed)
-            result = pipe(prompt, max_new_tokens=max_new_tokens, **kwargs)
+            import asyncio
+            # Run the blocking transformers generation in a separate thread and enforce timeout
+            result = await asyncio.wait_for(
+                asyncio.to_thread(pipe, prompt, max_new_tokens=max_new_tokens, **kwargs),
+                timeout=self.timeout,
+            )
 
             generated_text = result[0]["generated_text"]
 
@@ -174,8 +180,3 @@ class LocalEmbeddingProvider(EmbeddingProvider):
         except Exception as e:
             logger.error("Local embedding generation error", error=str(e))
             raise LLMProviderError(f"Local embedding generation failure: {str(e)}")
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Fine-tune chat templating formats or introduce structured output JSON schemas.
-"""

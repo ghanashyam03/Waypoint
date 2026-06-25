@@ -106,7 +106,15 @@ async def build_context_snapshot(
     if redis_store is None:
         redis_store = ShortTermStore()
     if gcal_client is None:
-        gcal_client = GoogleCalendarClient()
+        import os
+
+        from personal_os.config import get_settings
+        settings = get_settings()
+        if os.path.exists(settings.GOOGLE_CALENDAR_TOKEN_PATH):
+            gcal_client = GoogleCalendarClient()
+        else:
+            gcal_client = None
+
     if long_term_store is None:
         long_term_store = LongTermStore()
 
@@ -133,13 +141,15 @@ async def build_context_snapshot(
 
     # 2. Fetch Calendar Events
     events: list[CalendarEvent] = []
-    try:
-        events = await gcal_client.list_events(time_min, time_max)
-    except Exception as e:
-        logger.warning(
-            "Failed to fetch calendar events during context build. Proceeding with empty calendar.",
-            error=str(e),
-        )
+    if gcal_client is not None:
+        try:
+            events = await gcal_client.list_events(time_min, time_max)
+        except Exception as e:
+            logger.warning(
+                "Failed to fetch calendar events during context build. Proceeding with empty calendar.",
+                error=str(e),
+            )
+
 
     # 3. Pull Database Structures (Tasks, Goals, Commitments)
     tasks: list[Task] = []
@@ -278,8 +288,3 @@ async def build_context_snapshot(
         logger.warning("Failed to cache context snapshot to Redis.", error=str(e))
 
     return snapshot
-
-
-ZOOM_OUT_TODO = """
-# TODO(prompt-3): Allow the reasoning engine to append focus scores directly to this snapshot.
-"""

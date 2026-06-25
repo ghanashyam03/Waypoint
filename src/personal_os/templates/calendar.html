@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Google Calendar - Personal OS{% endblock %}
+
+{% block content %}
+<header style="margin-bottom: 2.5rem;">
+    <h1 style="font-size: 2.5rem; font-weight: 700;">🗓️ Google Calendar Integration</h1>
+    <p class="page-subtitle">Connect your calendar to make the reasoning engine context-aware of your meetings.</p>
+</header>
+
+<div style="max-width: 600px;">
+    <div id="calendar-status-container" 
+         hx-get="/api/views/calendar-fragment" 
+         hx-trigger="load, refreshCalendar from:body" 
+         hx-swap="innerHTML">
+        <!-- Loader placeholder -->
+        <div class="card" style="text-align: center; padding: 3rem;">
+            <div class="brand-dot" style="margin: 0 auto; width: 15px; height: 15px; animation: pulse 1s infinite alternate;"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
